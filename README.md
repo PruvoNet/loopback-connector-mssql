@@ -321,8 +321,15 @@ is sent as `0.3`, and `1.15 * 100` as `115`. The parameter stays a `FLOAT`, so S
 such as `(?) / 2`. A value with 16 or 17 significant digits, such as an amount of 10^13 or more with cents, loses its
 last digit.
 
-SQL Server still converts the `FLOAT` to a column from its binary value: `1.005` is stored as `1.00` in a
-`DECIMAL(16,2)`, and `114.6` as `114` in an `INT`. Round a value to the column scale before you write or filter with it.
+On writes (create, update, replace, upsert), a fraction of a `Number` property is rounded half away from zero to the
+scale its model declares: `mssql.dataScale`, or `mssql.dataType` `decimal(p,s)`, `numeric(p,s)`, `money` or
+`smallmoney` (4). So `1.005` is stored as `1.01` in a `decimal(16, 2)` column, not as `1.00`, the value SQL Server
+gets from the binary number. A property with no declared scale is not rounded, and neither are `WHERE` values (rounding
+would move the boundary of a range) or parameters of raw SQL. A fraction written to an `INT` column is still
+truncated: `114.6` is stored as `114`.
+
+`NaN`, `Infinity` and `-Infinity` are refused with an error, and the statement is not sent. The driver would store
+`NaN` as `NULL`.
 
 ### SQL Server to LoopBack types
 

@@ -80,13 +80,12 @@ describe('fractional parameters in a DECIMAL(16,2) column', {skip: !config && 'M
     assert.strictEqual((await execute('SELECT (?) / 2 AS n', [2.9999999999999996]))[0].n, 1.5);
   });
 
-  it('stores NaN as NULL', async () => {
-    const rows = await execute(ROUND_TRIP, [NaN]);
-    assert.strictEqual(rows[0].amount, null);
+  it('refuses NaN instead of storing NULL', async () => {
+    await assert.rejects(execute(ROUND_TRIP, [NaN]), /parameter 1 is NaN/);
   });
 
   it('refuses Infinity', async () => {
-    await assert.rejects(execute(ROUND_TRIP, [Infinity]));
+    await assert.rejects(execute(ROUND_TRIP, [Infinity]), /parameter 1 is Infinity/);
   });
 
   it('would store 131072.02 from a 32-bit Real', async () => {

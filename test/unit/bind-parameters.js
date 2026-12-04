@@ -28,9 +28,9 @@ describe('executeSQL parameter types', function() {
     mssql.Request.prototype.query = original.query;
   });
 
+  const connector = () => ({client: new mssql.ConnectionPool({server: 'localhost', user: 'sa', password: 'x'})});
   const bind = (params) => {
-    const connector = {client: new mssql.ConnectionPool({server: 'localhost', user: 'sa', password: 'x'})};
-    MsSQL.prototype.executeSQL.call(connector, 'SELECT 1', params, {}, function() {});
+    MsSQL.prototype.executeSQL.call(connector(), 'SELECT 1', params, {}, function() {});
     return inputs;
   };
 
@@ -42,14 +42,15 @@ describe('executeSQL parameter types', function() {
     assert.deepStrictEqual(bind([-131072.01]), [['param1', mssql.Float, -131072.01]]);
   });
 
-  // NaN % 1 and Infinity % 1 are NaN, so both take the float branch; mssql sends NaN as NULL and rejects Infinity.
-  it('sends NaN and Infinity through the float branch', function() {
-    assert.deepStrictEqual(bind([NaN, Infinity, -Infinity]), [
-      ['param1', mssql.Float, NaN],
-      ['param2', mssql.Float, Infinity],
-      ['param3', mssql.Float, -Infinity],
-    ]);
-  });
+  for (const bad of [NaN, Infinity, -Infinity]) {
+    it(`refuses ${bad} and sends nothing`, async function() {
+      const err = await new Promise((resolve) => {
+        MsSQL.prototype.executeSQL.call(connector(), 'INSERT INTO t VALUES ((?), (?))', [1, bad], {}, resolve);
+      });
+      assert.match(err.message, new RegExp(`parameter 2 is ${bad}, which is not a number SQL Server can store`));
+      assert.deepStrictEqual(inputs, []);
+    });
+  }
 
   it('drops float noise: 0.1 + 0.2 is sent as 0.3', function() {
     assert.deepStrictEqual(bind([0.1 + 0.2, -(0.1 + 0.2)]), [
