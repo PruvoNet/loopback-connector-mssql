@@ -37,8 +37,13 @@ describe('writes through a model with DECIMAL and MONEY columns', {skip: !settin
   });
 
   after(async () => {
-    if (ds) {
+    if (!ds) {
+      return;
+    }
+    try {
       await promisify(ds.connector.execute.bind(ds.connector))(`DROP TABLE IF EXISTS [dbo].[${table}]`, []);
+    } finally {
+      // An open datasource would keep the test process running.
       await promisify(ds.disconnect.bind(ds))();
     }
   });
