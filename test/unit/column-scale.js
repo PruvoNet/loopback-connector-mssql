@@ -33,6 +33,9 @@ ds.define('Price', {
   real: {type: Number, mssql: {dataType: 'real'}},
   float24: {type: Number, mssql: {dataType: 'FLOAT(24)'}},
   float53: {type: Number, mssql: {dataType: 'float(53)'}},
+  threeArgs: {type: Number, mssql: {dataType: 'decimal(16,2,3)', dataPrecision: 16, dataScale: 3}},
+  spaced: {type: Number, mssql: {dataType: 'decimal ( 16 , 2 )'}},
+  wholeNumeric: {type: Number, mssql: {dataType: 'numeric(10)'}},
 });
 const connector = ds.connector;
 const written = (data) => connector.buildFields('Price', data).columnValues.map((value) => value.params[0]);
@@ -53,16 +56,24 @@ describe('writes round a fraction to the scale of its column', function() {
 
   it('reads every way to write a DECIMAL type with its precision', function() {
     assert.deepStrictEqual(written({bracketed: 2.675, dec: 2.675, withNull: 2.675, whole: 2.5}), [2.68, 2.68, 2.68, 3]);
+    assert.deepStrictEqual(written({spaced: 2.675, wholeNumeric: 2.5}), [2.68, 3]);
   });
 
   it('does not round when the declaration does not state the scale of the real column', function() {
     // The real column may be decimal(16,2): a guessed scale of 0 would store 12.34 as 12.
-    assert.deepStrictEqual(written({bare: 12.34, scaleOnly: 12.34, conflicting: 12.345}), [12.34, 12.34, 12.345]);
+    assert.deepStrictEqual(written({bare: 12.34, scaleOnly: 12.34, conflicting: 12.345, threeArgs: 12.3456}),
+      [12.34, 12.34, 12.345, 12.3456]);
   });
 
   it('rounds a fraction written to an INT column half away from zero instead of letting SQL Server truncate it', function() {
     assert.deepStrictEqual(written({count: 114.6, big: -114.5, tiny: 114.99999999999999}), [115, -115, 115]);
     assert.deepStrictEqual(written({count: 114.4, big: 2.5}), [114, 3]);
+  });
+
+  it('rounds values that JavaScript writes in exponent form', function() {
+    // 1e-7 and 1.2345e-3 print in exponent form; 1e21 has no digit past the scale.
+    assert.deepStrictEqual(written({amount: 1e-7, rate: 0.0012345, money: 0.00005, scaled: 1e21}), [0, 0.00123, 0.0001, 1e21]);
+    assert.deepStrictEqual(written({amount: -0.004, rate: -0.000005}), [0, -0.00001]);
   });
 
   it('keeps a value that already fits the scale', function() {
