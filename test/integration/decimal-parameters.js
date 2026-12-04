@@ -76,6 +76,10 @@ describe('fractional parameters in a DECIMAL(16,2) column', {skip: !config && 'M
     assert.strictEqual((await execute(sql, [1.15 * 100]))[0].n, 115);
   });
 
+  it('keeps a near-integer a float in arithmetic: (?) / 2 gives 1.5 for 2.9999999999999996', async () => {
+    assert.strictEqual((await execute('SELECT (?) / 2 AS n', [2.9999999999999996]))[0].n, 1.5);
+  });
+
   it('stores NaN as NULL', async () => {
     const rows = await execute(ROUND_TRIP, [NaN]);
     assert.strictEqual(rows[0].amount, null);

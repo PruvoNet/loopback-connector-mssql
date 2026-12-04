@@ -58,8 +58,11 @@ describe('executeSQL parameter types', function() {
     ]);
   });
 
-  it('sends a near-integer such as 1.15 * 100 as the integer 115', function() {
-    assert.deepStrictEqual(bind([1.15 * 100, 2.9999999999999996]), [['param1', 115], ['param2', 3]]);
+  it('sends a near-integer such as 1.15 * 100 as the float 115, not as an INT', function() {
+    assert.deepStrictEqual(bind([1.15 * 100, 2.9999999999999996]), [
+      ['param1', mssql.Float, 115],
+      ['param2', mssql.Float, 3],
+    ]);
   });
 
   it('keeps every fraction of up to 15 significant digits as it is', function() {
