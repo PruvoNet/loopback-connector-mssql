@@ -315,9 +315,10 @@ See [LoopBack types](http://loopback.io/doc/en/lb3/LoopBack-types.html) for det
 
 ### Number parameters
 
-A JS number with a fraction is sent as a 64-bit `FLOAT` parameter, so it reaches SQL Server exactly as JS holds it.
-Comparisons do not hide float noise: `0.1 + 0.2` does not equal a stored `0.30`, and `114.99999999999999` written to
-an `INT` column is truncated to `114`. Round a computed value to the column scale before you write or filter with it.
+A JS number with a fraction is rounded to 15 significant digits and sent as a 64-bit `FLOAT` parameter. Every decimal
+of up to 15 digits arrives unchanged (`131072.01` stays `131072.01`), and the noise of JS maths is dropped: `0.1 + 0.2`
+is sent as `0.3`, and `1.15 * 100` as the integer `115`. A value with 16 or 17 significant digits, such as an amount of
+10^13 or more with cents, loses its last digit.
 
 ### SQL Server to LoopBack types
 

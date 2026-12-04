@@ -65,6 +65,17 @@ describe('fractional parameters in a DECIMAL(16,2) column', {skip: !config && 'M
     assert.strictEqual((await execute(sql, [131072.01]))[0].n, 0);
   });
 
+  it('finds a stored 0.30 by 0.1 + 0.2', async () => {
+    const sql = 'DECLARE @t TABLE (amount DECIMAL(16,2)); INSERT INTO @t (amount) VALUES (0.30); ' +
+      'SELECT COUNT(*) AS n FROM @t WHERE amount = (?)';
+    assert.strictEqual((await execute(sql, [0.1 + 0.2]))[0].n, 1);
+  });
+
+  it('stores 1.15 * 100 in an INT column as 115', async () => {
+    const sql = 'DECLARE @t TABLE (n INT); INSERT INTO @t (n) VALUES ((?)); SELECT n FROM @t';
+    assert.strictEqual((await execute(sql, [1.15 * 100]))[0].n, 115);
+  });
+
   it('stores NaN as NULL', async () => {
     const rows = await execute(ROUND_TRIP, [NaN]);
     assert.strictEqual(rows[0].amount, null);

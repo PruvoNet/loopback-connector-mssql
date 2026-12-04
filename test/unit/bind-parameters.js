@@ -51,6 +51,22 @@ describe('executeSQL parameter types', function() {
     ]);
   });
 
+  it('drops float noise: 0.1 + 0.2 is sent as 0.3', function() {
+    assert.deepStrictEqual(bind([0.1 + 0.2, -(0.1 + 0.2)]), [
+      ['param1', mssql.Float, 0.3],
+      ['param2', mssql.Float, -0.3],
+    ]);
+  });
+
+  it('sends a near-integer such as 1.15 * 100 as the integer 115', function() {
+    assert.deepStrictEqual(bind([1.15 * 100, 2.9999999999999996]), [['param1', 115], ['param2', 3]]);
+  });
+
+  it('keeps every fraction of up to 15 significant digits as it is', function() {
+    const fractions = [131072.01, 0.87531, 1234567.891, 51.507351, 0.9999999999, 9999999999999.99, 5e-324];
+    assert.deepStrictEqual(bind(fractions), fractions.map((value, i) => ['param' + (i + 1), mssql.Float, value]));
+  });
+
   it('keeps whole numbers, large whole numbers and text as they were', function() {
     assert.deepStrictEqual(bind([42, 3000000000, 'abc']), [
       ['param1', 42],
