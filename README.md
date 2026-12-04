@@ -330,8 +330,9 @@ truncated to `114`. A declaration that does not state the scale (no `mssql.dataT
 alone, both forms at once) and a `float` or `real` column are not rounded. Neither are `WHERE` values (rounding would
 move the boundary of a range) or parameters of raw SQL.
 
-A fraction for a property whose `mssql.dataType` is `real` (or `float(n)` with `n` up to 24) is sent as
-`CAST(? AS REAL)`, in filters and writes. `FLOAT` ranks above `REAL`, so without the cast `realColumn = 0.1` would
+A fraction for a property whose `mssql.dataType` is `real` (or `float(n)` with `n` up to 24, or a bare `float` whose
+`mssql.dataLength` or `length` is up to 24) is sent as `CAST(? AS REAL)`, in filters and writes, except in `like` and
+`nlike`, which compare text. `FLOAT` ranks above `REAL`, so without the cast `realColumn = 0.1` would
 compare the stored `REAL` widened to `0.100000001490116` and miss the row. The value stored is the same `REAL` either
 way. Raw SQL against a `REAL` column needs the same cast.
 

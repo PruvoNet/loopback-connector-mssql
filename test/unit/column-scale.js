@@ -34,6 +34,9 @@ ds.define('Price', {
   float24: {type: Number, mssql: {dataType: 'FLOAT(24)'}},
   float53: {type: Number, mssql: {dataType: 'float(53)'}},
   threeArgs: {type: Number, mssql: {dataType: 'decimal(16,2,3)', dataPrecision: 16, dataScale: 3}},
+  floatLength24: {type: Number, mssql: {dataType: 'float', dataLength: 24}},
+  floatPropLength24: {type: Number, length: 24, mssql: {dataType: 'float'}},
+  floatLength53: {type: Number, mssql: {dataType: 'float', dataLength: 53}},
   spaced: {type: Number, mssql: {dataType: 'decimal ( 16 , 2 )'}},
   wholeNumeric: {type: Number, mssql: {dataType: 'numeric(10)'}},
 });
@@ -123,6 +126,18 @@ describe('values compared with a REAL column stay REAL', function() {
     const insert = connector.buildInsert('Price', {real: 0.1});
     assert.match(insert.sql, /VALUES\(CAST\(@param1 AS REAL\)\)/);
     assert.deepStrictEqual(insert.params, [0.1]);
+  });
+
+  it('reads a bare FLOAT with a length of 24 or less as REAL, as the column is created', function() {
+    assert.deepStrictEqual(where({floatLength24: 0.1}), {sql: 'WHERE [floatLength24]= CAST(? AS REAL)', params: [0.1]});
+    assert.deepStrictEqual(where({floatPropLength24: 0.1}),
+      {sql: 'WHERE [floatPropLength24]= CAST(? AS REAL)', params: [0.1]});
+    assert.deepStrictEqual(where({floatLength53: 0.1}), {sql: 'WHERE [floatLength53]=?', params: [0.1]});
+  });
+
+  it('binds the value itself in LIKE and NOT LIKE, which compare text', function() {
+    assert.deepStrictEqual(where({real: {like: 0.5}}), {sql: "WHERE [real] LIKE ? ESCAPE '\\'", params: [0.5]});
+    assert.deepStrictEqual(where({real: {nlike: 0.5}}), {sql: "WHERE [real] NOT LIKE ? ESCAPE '\\'", params: [0.5]});
   });
 
   it('leaves whole numbers, nulls and non-REAL columns as plain parameters', function() {
