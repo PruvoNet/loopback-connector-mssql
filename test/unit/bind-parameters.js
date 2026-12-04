@@ -38,6 +38,19 @@ describe('executeSQL parameter types', function() {
     assert.deepStrictEqual(bind([131072.01]), [['param1', mssql.Float, 131072.01]]);
   });
 
+  it('sends a negative fraction as a 64-bit float', function() {
+    assert.deepStrictEqual(bind([-131072.01]), [['param1', mssql.Float, -131072.01]]);
+  });
+
+  // NaN % 1 and Infinity % 1 are NaN, so both take the float branch; mssql sends NaN as NULL and rejects Infinity.
+  it('sends NaN and Infinity through the float branch', function() {
+    assert.deepStrictEqual(bind([NaN, Infinity, -Infinity]), [
+      ['param1', mssql.Float, NaN],
+      ['param2', mssql.Float, Infinity],
+      ['param3', mssql.Float, -Infinity],
+    ]);
+  });
+
   it('keeps whole numbers, large whole numbers and text as they were', function() {
     assert.deepStrictEqual(bind([42, 3000000000, 'abc']), [
       ['param1', 42],

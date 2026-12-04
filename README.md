@@ -313,6 +313,12 @@ See [LoopBack types](http://loopback.io/doc/en/lb3/LoopBack-types.html) for det
   </tbody>
 </table>
 
+### Number parameters
+
+A JS number with a fraction is sent as a 64-bit `FLOAT` parameter, so it reaches SQL Server exactly as JS holds it.
+Comparisons do not hide float noise: `0.1 + 0.2` does not equal a stored `0.30`, and `114.99999999999999` written to
+an `INT` column is truncated to `114`. Round a computed value to the column scale before you write or filter with it.
+
 ### SQL Server to LoopBack types
 
 <table>

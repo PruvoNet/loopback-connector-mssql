@@ -44,12 +44,35 @@ describe('fractional parameters in a DECIMAL(16,2) column', {skip: !config && 'M
     }
   });
 
-  for (const amount of [131072.01, 999999.99, 12345678.91, 2.68]) {
+  for (const amount of [131072.01, 999999.99, 12345678.91, -131072.01]) {
     it(`stores ${amount} as ${amount}`, async () => {
       const rows = await execute(ROUND_TRIP, [amount]);
       assert.strictEqual(rows[0].amount, amount);
     });
   }
+
+  it('stores 131072.01 in a MONEY column as 131072.01', async () => {
+    const sql = 'DECLARE @t TABLE (amount MONEY); INSERT INTO @t (amount) VALUES ((?)); SELECT amount FROM @t';
+    const rows = await execute(sql, [131072.01]);
+    assert.strictEqual(rows[0].amount, 131072.01);
+  });
+
+  // A Real parameter is 131072.015625 for both cents, so the old binding also matched the row of the other cent.
+  it('finds a row by its own cents and not by the next cent', async () => {
+    const sql = 'DECLARE @t TABLE (amount DECIMAL(16,2)); INSERT INTO @t (amount) VALUES (131072.02); ' +
+      'SELECT COUNT(*) AS n FROM @t WHERE amount = (?)';
+    assert.strictEqual((await execute(sql, [131072.02]))[0].n, 1);
+    assert.strictEqual((await execute(sql, [131072.01]))[0].n, 0);
+  });
+
+  it('stores NaN as NULL', async () => {
+    const rows = await execute(ROUND_TRIP, [NaN]);
+    assert.strictEqual(rows[0].amount, null);
+  });
+
+  it('refuses Infinity', async () => {
+    await assert.rejects(execute(ROUND_TRIP, [Infinity]));
+  });
 
   it('would store 131072.02 from a 32-bit Real', async () => {
     const result = await new mssql.Request(pool).input('amount', mssql.Real, 131072.01)
