@@ -317,9 +317,12 @@ See [LoopBack types](http://loopback.io/doc/en/lb3/LoopBack-types.html) for det
 
 A JS number with a fraction is rounded to 15 significant digits and sent as a 64-bit `FLOAT` parameter. Every decimal
 of up to 15 digits arrives unchanged (`131072.01` stays `131072.01`), and the noise of JS maths is dropped: `0.1 + 0.2`
-is sent as `0.3`, and `1.15 * 100` as `115` (still a `FLOAT`, so SQL arithmetic stays decimal). A value with 16 or 17
-significant digits, such as an amount of
-10^13 or more with cents, loses its last digit.
+is sent as `0.3`, and `1.15 * 100` as `115`. The parameter stays a `FLOAT`, so SQL keeps the fraction in arithmetic
+such as `(?) / 2`. A value with 16 or 17 significant digits, such as an amount of 10^13 or more with cents, loses its
+last digit.
+
+SQL Server still converts the `FLOAT` to a column from its binary value: `1.005` is stored as `1.00` in a
+`DECIMAL(16,2)`, and `114.6` as `114` in an `INT`. Round a value to the column scale before you write or filter with it.
 
 ### SQL Server to LoopBack types
 
