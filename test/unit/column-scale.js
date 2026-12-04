@@ -27,6 +27,7 @@ ds.define('Price', {
   dec: {type: Number, mssql: {dataType: 'dec(16, 2)'}},
   bare: {type: Number, mssql: {dataType: 'decimal'}},
   scaleOnly: {type: Number, mssql: {dataType: 'decimal', dataScale: 3}},
+  conflicting: {type: Number, mssql: {dataType: 'decimal(16,2)', dataPrecision: 16, dataScale: 3}},
   withNull: {type: Number, mssql: {dataType: 'DECIMAL(16,2) NULL'}},
   smallMoney: {type: Number, mssql: {dataType: 'smallmoney'}},
   real: {type: Number, mssql: {dataType: 'real'}},
@@ -48,10 +49,13 @@ describe('writes round a fraction to the scale of its column', function() {
     assert.deepStrictEqual(written(data), [0.87096, 1.0001, 1.0001, 2.001, 3]);
   });
 
-  it('reads every way to write a DECIMAL type, as columnDataType builds the column', function() {
-    // A bare DECIMAL, or a dataScale with no dataPrecision, makes a DECIMAL(18,0) column.
-    assert.deepStrictEqual(written({bracketed: 2.675, dec: 2.675, withNull: 2.675, bare: 2.5, scaleOnly: 2.5}),
-      [2.68, 2.68, 2.68, 3, 3]);
+  it('reads every way to write a DECIMAL type with its precision', function() {
+    assert.deepStrictEqual(written({bracketed: 2.675, dec: 2.675, withNull: 2.675, whole: 2.5}), [2.68, 2.68, 2.68, 3]);
+  });
+
+  it('does not round when the declaration does not state the scale of the real column', function() {
+    // The real column may be decimal(16,2): a guessed scale of 0 would store 12.34 as 12.
+    assert.deepStrictEqual(written({bare: 12.34, scaleOnly: 12.34, conflicting: 12.345}), [12.34, 12.34, 12.345]);
   });
 
   it('rounds a fraction written to an INT column half away from zero instead of letting SQL Server truncate it', function() {

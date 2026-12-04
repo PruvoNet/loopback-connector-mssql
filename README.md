@@ -322,13 +322,13 @@ such as `(?) / 2`. A value with 16 or 17 significant digits, such as an amount o
 last digit.
 
 On writes (create, update, replace, upsert), a fraction of a `Number` property is rounded half away from zero to the
-scale of its column, read from the property's `mssql` settings the same way the connector builds the column:
-`mssql.dataType` `decimal(p,s)` / `dec(p,s)` / `numeric(p,s)` (no scale means 0, and `dataPrecision` with
-`dataScale` sets it), `money` and `smallmoney` (4), and `int`, `bigint`, `smallint`, `tinyint` (0). So `1.005` is
-stored as `1.01` in a `decimal(16, 2)` column, not as `1.00`, the value SQL Server gets from the binary number, and
-`114.6` is stored as `115` in an `int` column, not truncated to `114`. A property with no `mssql.dataType`, or a
-`float` or `real` column, is not rounded. Neither are `WHERE` values (rounding would move the boundary of a range) or
-parameters of raw SQL.
+scale of its column, when the property's `mssql` settings state it: `mssql.dataType` `decimal(p,s)` / `dec(p,s)` /
+`numeric(p,s)` (`numeric(p)` means 0), or `decimal` with `dataPrecision` and `dataScale`, `money` and `smallmoney`
+(4), and `int`, `bigint`, `smallint`, `tinyint` (0). So `1.005` is stored as `1.01` in a `decimal(16, 2)` column, not
+as `1.00`, the value SQL Server gets from the binary number, and `114.6` is stored as `115` in an `int` column, not
+truncated to `114`. A declaration that does not state the scale (no `mssql.dataType`, a bare `decimal`, a `dataScale`
+alone, both forms at once) and a `float` or `real` column are not rounded. Neither are `WHERE` values (rounding would
+move the boundary of a range) or parameters of raw SQL.
 
 `NaN`, `Infinity` and `-Infinity` are refused with an error, and the statement is not sent. The driver would store
 `NaN` as `NULL`.
