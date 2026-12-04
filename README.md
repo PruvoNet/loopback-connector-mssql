@@ -313,6 +313,32 @@ See [LoopBack types](http://loopback.io/doc/en/lb3/LoopBack-types.html) for det
   </tbody>
 </table>
 
+### Number parameters
+
+A JS number with a fraction is rounded to 15 significant digits and sent as a 64-bit `FLOAT` parameter. Every decimal
+of up to 15 digits arrives unchanged (`131072.01` stays `131072.01`), and the noise of JS maths is dropped: `0.1 + 0.2`
+is sent as `0.3`, and `1.15 * 100` as `115`. The parameter stays a `FLOAT`, so SQL keeps the fraction in arithmetic
+such as `(?) / 2`. A value with 16 or 17 significant digits, such as an amount of 10^13 or more with cents, loses its
+last digit.
+
+On writes (create, update, replace, upsert), a fraction of a `Number` property is rounded half away from zero to the
+scale of its column, when the property's `mssql` settings state it: `mssql.dataType` `decimal(p,s)` / `dec(p,s)` /
+`numeric(p,s)` (`numeric(p)` means 0), or `decimal` with `dataPrecision` and `dataScale`, `money` and `smallmoney`
+(4), and `int`, `bigint`, `smallint`, `tinyint` (0). So `1.005` is stored as `1.01` in a `decimal(16, 2)` column, not
+as `1.00`, the value SQL Server gets from the binary number, and `114.6` is stored as `115` in an `int` column, not
+truncated to `114`. A declaration that does not state the scale (no `mssql.dataType`, a bare `decimal`, a `dataScale`
+alone, both forms at once) and a `float` or `real` column are not rounded. Neither are `WHERE` values (rounding would
+move the boundary of a range) or parameters of raw SQL.
+
+A fraction for a property whose `mssql.dataType` is `real` (or `float(n)` with `n` up to 24, or a bare `float` whose
+`mssql.dataLength` or `length` is up to 24) is sent as `CAST(? AS REAL)`, in filters and writes, except in `like` and
+`nlike`, which compare text. `FLOAT` ranks above `REAL`, so without the cast `realColumn = 0.1` would
+compare the stored `REAL` widened to `0.100000001490116` and miss the row. The value stored is the same `REAL` either
+way. Raw SQL against a `REAL` column needs the same cast.
+
+`NaN`, `Infinity` and `-Infinity` are refused with an error, and the statement is not sent. The driver would store
+`NaN` as `NULL`.
+
 ### SQL Server to LoopBack types
 
 <table>
