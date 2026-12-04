@@ -322,11 +322,13 @@ such as `(?) / 2`. A value with 16 or 17 significant digits, such as an amount o
 last digit.
 
 On writes (create, update, replace, upsert), a fraction of a `Number` property is rounded half away from zero to the
-scale its model declares: `mssql.dataScale`, or `mssql.dataType` `decimal(p,s)`, `numeric(p,s)`, `money` or
-`smallmoney` (4). So `1.005` is stored as `1.01` in a `decimal(16, 2)` column, not as `1.00`, the value SQL Server
-gets from the binary number. A property with no declared scale is not rounded, and neither are `WHERE` values (rounding
-would move the boundary of a range) or parameters of raw SQL. A fraction written to an `INT` column is still
-truncated: `114.6` is stored as `114`.
+scale of its column, read from the property's `mssql` settings the same way the connector builds the column:
+`mssql.dataType` `decimal(p,s)` / `dec(p,s)` / `numeric(p,s)` (no scale means 0, and `dataPrecision` with
+`dataScale` sets it), `money` and `smallmoney` (4), and `int`, `bigint`, `smallint`, `tinyint` (0). So `1.005` is
+stored as `1.01` in a `decimal(16, 2)` column, not as `1.00`, the value SQL Server gets from the binary number, and
+`114.6` is stored as `115` in an `int` column, not truncated to `114`. A property with no `mssql.dataType`, or a
+`float` or `real` column, is not rounded. Neither are `WHERE` values (rounding would move the boundary of a range) or
+parameters of raw SQL.
 
 `NaN`, `Infinity` and `-Infinity` are refused with an error, and the statement is not sent. The driver would store
 `NaN` as `NULL`.

@@ -31,6 +31,7 @@ describe('writes through a model with DECIMAL and MONEY columns', {skip: !settin
       id: {type: Number, id: true, generated: true},
       amount: {type: Number, mssql: {dataType: 'decimal(16, 2)'}},
       money: {type: Number, mssql: {dataType: 'money'}},
+      count: {type: Number, mssql: {dataType: 'int'}},
     }, {mssql: {table}});
     await promisify(ds.automigrate.bind(ds))('Price');
   });
@@ -48,6 +49,11 @@ describe('writes through a model with DECIMAL and MONEY columns', {skip: !settin
     assert.deepStrictEqual([stored.amount, stored.money], [1.01, 1.0001]);
     await Price.updateAll({id: created.id}, {amount: 2.675});
     assert.strictEqual((await Price.findById(created.id)).amount, 2.68);
+  });
+
+  it('stores 114.6 in an INT column as 115, where SQL Server alone would truncate it to 114', async () => {
+    const created = await Price.create({count: 114.6});
+    assert.strictEqual((await Price.findById(created.id)).count, 115);
   });
 
   it('finds the row by its exact value in a WHERE filter', async () => {

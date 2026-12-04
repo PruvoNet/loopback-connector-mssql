@@ -15,10 +15,21 @@ ds.define('Price', {
   amount: {type: Number, mssql: {dataType: 'decimal(16, 2)'}},
   rate: {type: Number, mssql: {dataType: 'NUMERIC(16,5)'}},
   money: {type: Number, mssql: {dataType: 'money'}},
-  scaled: {type: Number, mssql: {dataScale: 3}},
+  scaled: {type: Number, mssql: {dataType: 'decimal', dataPrecision: 16, dataScale: 3}},
   whole: {type: Number, mssql: {dataType: 'decimal(10,0)'}},
   plain: {type: Number},
   ratio: {type: Number, mssql: {dataType: 'float'}},
+  count: {type: Number, mssql: {dataType: 'int'}},
+  big: {type: Number, mssql: {dataType: 'BIGINT'}},
+  tiny: {type: Number, mssql: {dataType: 'tinyint'}},
+  topLevelInt: {type: Number, dataType: 'int'},
+  bracketed: {type: Number, mssql: {dataType: '[decimal](16,2)'}},
+  dec: {type: Number, mssql: {dataType: 'dec(16, 2)'}},
+  bare: {type: Number, mssql: {dataType: 'decimal'}},
+  scaleOnly: {type: Number, mssql: {dataType: 'decimal', dataScale: 3}},
+  withNull: {type: Number, mssql: {dataType: 'DECIMAL(16,2) NULL'}},
+  smallMoney: {type: Number, mssql: {dataType: 'smallmoney'}},
+  real: {type: Number, mssql: {dataType: 'real'}},
 });
 const connector = ds.connector;
 const written = (data) => connector.buildFields('Price', data).columnValues.map((value) => value.params[0]);
@@ -32,17 +43,30 @@ describe('writes round a fraction to the scale of its column', function() {
     }
   });
 
-  it('reads the scale from NUMERIC, MONEY, SMALLMONEY, dataScale and a scale of 0', function() {
-    assert.deepStrictEqual(written({rate: 0.8709552238805971, money: 1.00005, scaled: 2.0005, whole: 2.5}),
-      [0.87096, 1.0001, 2.001, 3]);
+  it('reads the scale from NUMERIC, MONEY, SMALLMONEY, dataPrecision + dataScale and a scale of 0', function() {
+    const data = {rate: 0.8709552238805971, money: 1.00005, smallMoney: 1.00005, scaled: 2.0005, whole: 2.5};
+    assert.deepStrictEqual(written(data), [0.87096, 1.0001, 1.0001, 2.001, 3]);
+  });
+
+  it('reads every way to write a DECIMAL type, as columnDataType builds the column', function() {
+    // A bare DECIMAL, or a dataScale with no dataPrecision, makes a DECIMAL(18,0) column.
+    assert.deepStrictEqual(written({bracketed: 2.675, dec: 2.675, withNull: 2.675, bare: 2.5, scaleOnly: 2.5}),
+      [2.68, 2.68, 2.68, 3, 3]);
+  });
+
+  it('rounds a fraction written to an INT column half away from zero instead of letting SQL Server truncate it', function() {
+    assert.deepStrictEqual(written({count: 114.6, big: -114.5, tiny: 114.99999999999999}), [115, -115, 115]);
+    assert.deepStrictEqual(written({count: 114.4, big: 2.5}), [114, 3]);
   });
 
   it('keeps a value that already fits the scale', function() {
     assert.deepStrictEqual(written({amount: 131072.01, rate: 0.87531, money: 12.3456}), [131072.01, 0.87531, 12.3456]);
   });
 
-  it('leaves columns with no declared scale, whole numbers and non-numbers alone', function() {
-    assert.deepStrictEqual(written({plain: 1.005, ratio: 1.005, amount: 42}), [1.005, 1.005, 42]);
+  it('leaves columns with no `mssql` type, FLOAT, REAL, whole numbers and non-numbers alone', function() {
+    // A type given only outside `mssql` may not be the real column, so it is not trusted.
+    assert.deepStrictEqual(written({plain: 1.005, ratio: 1.005, real: 1.005, topLevelInt: 1.5, amount: 42}),
+      [1.005, 1.005, 1.005, 1.5, 42]);
     assert.deepStrictEqual(written({amount: null}), [null]);
   });
 
