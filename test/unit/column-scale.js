@@ -31,6 +31,8 @@ ds.define('Price', {
   withNull: {type: Number, mssql: {dataType: 'DECIMAL(16,2) NULL'}},
   smallMoney: {type: Number, mssql: {dataType: 'smallmoney'}},
   real: {type: Number, mssql: {dataType: 'real'}},
+  float24: {type: Number, mssql: {dataType: 'FLOAT(24)'}},
+  float53: {type: Number, mssql: {dataType: 'float(53)'}},
 });
 const connector = ds.connector;
 const written = (data) => connector.buildFields('Price', data).columnValues.map((value) => value.params[0]);
@@ -88,5 +90,35 @@ describe('writes round a fraction to the scale of its column', function() {
     const data = {amount: 1.005};
     written(data);
     assert.deepStrictEqual(data, {amount: 1.005});
+  });
+});
+
+describe('values compared with a REAL column stay REAL', function() {
+  const where = (filter) => {
+    const {sql, params} = connector.buildWhere('Price', filter);
+    return {sql, params};
+  };
+
+  it('casts a fraction in an equality, IN, BETWEEN and range filter, so a stored 0.1 still matches 0.1', function() {
+    assert.deepStrictEqual(where({real: 0.1}), {sql: 'WHERE [real]= CAST(? AS REAL)', params: [0.1]});
+    assert.deepStrictEqual(where({real: {inq: [0.1, 0.2]}}),
+      {sql: 'WHERE [real] IN (CAST(? AS REAL),CAST(? AS REAL))', params: [0.1, 0.2]});
+    assert.deepStrictEqual(where({real: {between: [0.1, 0.5]}}),
+      {sql: 'WHERE [real] BETWEEN CAST(? AS REAL) AND CAST(? AS REAL)', params: [0.1, 0.5]});
+    assert.deepStrictEqual(where({float24: {gt: 0.1}}), {sql: 'WHERE [float24]>CAST(? AS REAL)', params: [0.1]});
+  });
+
+  it('casts the value of a REAL column on write too, which stores the same REAL as before', function() {
+    const insert = connector.buildInsert('Price', {real: 0.1});
+    assert.match(insert.sql, /VALUES\(CAST\(@param1 AS REAL\)\)/);
+    assert.deepStrictEqual(insert.params, [0.1]);
+  });
+
+  it('leaves whole numbers, nulls and non-REAL columns as plain parameters', function() {
+    assert.deepStrictEqual(where({real: 2}), {sql: 'WHERE [real]=?', params: [2]});
+    assert.deepStrictEqual(where({real: null}), {sql: 'WHERE [real] IS NULL', params: []});
+    assert.deepStrictEqual(where({float53: 0.1}), {sql: 'WHERE [float53]=?', params: [0.1]});
+    assert.deepStrictEqual(where({ratio: 0.1}), {sql: 'WHERE [ratio]=?', params: [0.1]});
+    assert.deepStrictEqual(where({amount: 0.1}), {sql: 'WHERE [amount]=?', params: [0.1]});
   });
 });

@@ -32,6 +32,7 @@ describe('writes through a model with DECIMAL and MONEY columns', {skip: !settin
       amount: {type: Number, mssql: {dataType: 'decimal(16, 2)'}},
       money: {type: Number, mssql: {dataType: 'money'}},
       count: {type: Number, mssql: {dataType: 'int'}},
+      ratio: {type: Number, mssql: {dataType: 'real'}},
     }, {mssql: {table}});
     await promisify(ds.automigrate.bind(ds))('Price');
   });
@@ -59,6 +60,13 @@ describe('writes through a model with DECIMAL and MONEY columns', {skip: !settin
   it('stores 114.6 in an INT column as 115, where SQL Server alone would truncate it to 114', async () => {
     const created = await Price.create({count: 114.6});
     assert.strictEqual((await Price.findById(created.id)).count, 115);
+  });
+
+  it('finds a REAL value by equality and IN, as it did when every fraction was bound as REAL', async () => {
+    const created = await Price.create({ratio: 0.1});
+    const byEquality = await Price.find({where: {ratio: 0.1}});
+    const byIn = await Price.find({where: {ratio: {inq: [0.1, 0.2]}}});
+    assert.deepStrictEqual([byEquality.map((p) => p.id), byIn.map((p) => p.id)], [[created.id], [created.id]]);
   });
 
   it('finds the row by its exact value in a WHERE filter', async () => {
