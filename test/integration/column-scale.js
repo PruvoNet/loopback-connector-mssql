@@ -4,7 +4,7 @@
 // License text available at https://opensource.org/licenses/MIT
 
 'use strict';
-// Real-database check, through a LoopBack model, that writes round to the column scale and NaN is refused.
+// Real-database check, through a LoopBack model, that writes round to the column scale and a written NaN is refused.
 // Same env as rollback-in-flight.js; skipped when MSSQL_HOST is unset.
 const {describe, it, before, after} = require('node:test');
 const assert = require('node:assert');
@@ -76,5 +76,13 @@ describe('writes through a model with DECIMAL and MONEY columns', {skip: !settin
 
   it('refuses NaN instead of storing NULL', async () => {
     await assert.rejects(Price.updateAll({amount: 1.01}, {amount: NaN}), /is NaN, which is not a number SQL Server/);
+    await assert.rejects(Price.create({amount: NaN}), /is NaN, which is not a number SQL Server/);
+  });
+
+  it('matches no row with a NaN in a filter, as before, instead of failing', async () => {
+    const created = await Price.create({amount: 7.77});
+    assert.deepStrictEqual((await Price.find({where: {amount: NaN}})).map((p) => p.id), []);
+    assert.strictEqual(await Price.count({amount: {neq: NaN}}), 0);
+    assert.deepStrictEqual((await Price.find({where: {amount: {inq: [NaN, 7.77]}}})).map((p) => p.id), [created.id]);
   });
 });

@@ -110,6 +110,19 @@ describe('writes round a fraction to the scale of its column', function() {
     assert.deepStrictEqual(update.params, [2.68, 100.004]);
   });
 
+  it('refuses a NaN written to a Number property before anything is sent: the driver would store NULL', async function() {
+    for (const statement of [connector.buildInsert('Price', {amount: NaN}),
+      connector.buildUpdate('Price', {id: 1}, {count: NaN})]) {
+      const err = await new Promise((resolve) => connector.executeSQL(statement.sql, statement.params, {}, resolve));
+      assert.match(err.message, /parameter 1 is NaN, which is not a number SQL Server can store/);
+    }
+  });
+
+  it('keeps a NaN in a WHERE filter as it was: bound as NULL, it matches no row', function() {
+    const update = connector.buildUpdate('Price', {amount: NaN}, {amount: 1});
+    assert.deepStrictEqual(update.params, [1, NaN]);
+  });
+
   it('does not change the caller\'s object', function() {
     const data = {amount: 1.005};
     written(data);

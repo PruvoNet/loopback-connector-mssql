@@ -42,7 +42,7 @@ describe('executeSQL parameter types', function() {
     assert.deepStrictEqual(bind([-131072.01]), [['param1', mssql.Float, -131072.01]]);
   });
 
-  for (const bad of [NaN, Infinity, -Infinity]) {
+  for (const bad of [Infinity, -Infinity]) {
     it(`refuses ${bad} and sends nothing`, async function() {
       const err = await new Promise((resolve) => {
         MsSQL.prototype.executeSQL.call(connector(), 'INSERT INTO t VALUES ((?), (?))', [1, bad], {}, resolve);
@@ -51,6 +51,10 @@ describe('executeSQL parameter types', function() {
       assert.deepStrictEqual(inputs, []);
     });
   }
+
+  it('binds a NaN as before, so the driver sends NULL and a filter on it matches no row', function() {
+    assert.deepStrictEqual(bind([NaN]), [['param1', mssql.Float, NaN]]);
+  });
 
   it('drops float noise: 0.1 + 0.2 is sent as 0.3', function() {
     assert.deepStrictEqual(bind([0.1 + 0.2, -(0.1 + 0.2)]), [

@@ -337,8 +337,9 @@ A fraction for a property whose `mssql.dataType` is `real` (or `float(n)` with `
 compare the stored `REAL` widened to `0.100000001490116` and miss the row. The value stored is the same `REAL` either
 way. Raw SQL against a `REAL` column needs the same cast.
 
-`NaN`, `Infinity` and `-Infinity` are refused with an error, and the statement is not sent. The driver would store
-`NaN` as `NULL`.
+A `NaN` written to a `Number` property (create, update, replace, upsert) is refused with an error, and the statement is
+not sent: the driver would store it as `NULL`. A `NaN` in a filter or in raw SQL is still sent as `NULL`, so it matches
+no row. `Infinity` and `-Infinity` are refused everywhere; the driver refused them before too, with a protocol error.
 
 ### SQL Server to LoopBack types
 
