@@ -39,6 +39,11 @@ ds.define('Price', {
   floatLength53: {type: Number, mssql: {dataType: 'float', dataLength: 53}},
   spaced: {type: Number, mssql: {dataType: 'decimal ( 16 , 2 )'}},
   wholeNumeric: {type: Number, mssql: {dataType: 'numeric(10)'}},
+  badArgs: {type: Number, mssql: {dataType: 'decimal(16,2,x)', dataPrecision: 16, dataScale: 0}},
+  emptyArgs: {type: Number, mssql: {dataType: 'decimal()', dataPrecision: 16, dataScale: 0}},
+  unclosed: {type: Number, mssql: {dataType: 'decimal(16,2', dataPrecision: 16, dataScale: 0}},
+  badInt: {type: Number, mssql: {dataType: 'int(x)'}},
+  badFloat: {type: Number, length: 24, mssql: {dataType: 'float(x)'}},
 });
 const connector = ds.connector;
 const written = (data) => connector.buildFields('Price', data).columnValues.map((value) => value.params[0]);
@@ -66,6 +71,11 @@ describe('writes round a fraction to the scale of its column', function() {
     // The real column may be decimal(16,2): a guessed scale of 0 would store 12.34 as 12.
     assert.deepStrictEqual(written({bare: 12.34, scaleOnly: 12.34, conflicting: 12.345, threeArgs: 12.3456}),
       [12.34, 12.34, 12.345, 12.3456]);
+  });
+
+  it('does not round when the parentheses of the type cannot be read, whatever dataPrecision and dataScale say', function() {
+    assert.deepStrictEqual(written({badArgs: 12.34, emptyArgs: 12.34, unclosed: 12.34, badInt: 114.6}),
+      [12.34, 12.34, 12.34, 114.6]);
   });
 
   it('rounds a fraction written to an INT column half away from zero instead of letting SQL Server truncate it', function() {
@@ -133,6 +143,8 @@ describe('values compared with a REAL column stay REAL', function() {
     assert.deepStrictEqual(where({floatPropLength24: 0.1}),
       {sql: 'WHERE [floatPropLength24]= CAST(? AS REAL)', params: [0.1]});
     assert.deepStrictEqual(where({floatLength53: 0.1}), {sql: 'WHERE [floatLength53]=?', params: [0.1]});
+    // Unreadable parentheses: the length of the property does not make it REAL.
+    assert.deepStrictEqual(where({badFloat: 0.1}), {sql: 'WHERE [badFloat]=?', params: [0.1]});
   });
 
   it('binds the value itself in LIKE and NOT LIKE, which compare text', function() {

@@ -327,7 +327,8 @@ scale of its column, when the property's `mssql` settings state it: `mssql.dataT
 (4), and `int`, `bigint`, `smallint`, `tinyint` (0). So `1.005` is stored as `1.01` in a `decimal(16, 2)` column, not
 as `1.00`, the value SQL Server gets from the binary number, and `114.6` is stored as `115` in an `int` column, not
 truncated to `114`. A declaration that does not state the scale (no `mssql.dataType`, a bare `decimal`, a `dataScale`
-alone, both forms at once) and a `float` or `real` column are not rounded. Neither are `WHERE` values (rounding would
+alone, both forms at once, parentheses that are not closed or hold anything but whole numbers) and a `float` or
+`real` column are not rounded. Neither are `WHERE` values (rounding would
 move the boundary of a range) or parameters of raw SQL.
 
 A fraction for a property whose `mssql.dataType` is `real` (or `float(n)` with `n` up to 24, or a bare `float` whose
