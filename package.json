@@ -39,7 +39,7 @@
     "lint": "eslint .",
     "pretest": "node pretest.js",
     "test": "npm run test:unit && mocha test/*.test.js node_modules/juggler-v3/test.js node_modules/juggler-v4/test.js",
-    "test:unit": "node --test test/unit/transaction-finish.js test/unit/execute-sql-ended-transaction.js test/unit/bind-parameters.js test/unit/column-scale.js",
+    "test:unit": "node --test test/unit/transaction-finish.js test/unit/execute-sql-ended-transaction.js test/unit/bind-parameters.js test/unit/column-scale.js test/unit/escape-name.js",
     "test:integration": "node --test test/integration/rollback-in-flight.js test/integration/isolation-reset.js test/integration/decimal-parameters.js test/integration/column-scale.js",
     "posttest": "npm run lint"
   },
